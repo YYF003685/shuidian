@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7ff">
+  <title>跨站充值计算器 · AI 模型平台</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17213e;
+      --secondary: #596581;
+      --accent: #4854ed;
+      --line: #e6eaf4;
+      --error: #c53742;
+      --space: 24px;
+      --pad: 30px;
+      font: 16px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: #f5f7ff;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body, h1, h2, p, dl, dd { margin: 0; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 0; }
+    button:disabled { cursor: not-allowed; }
+    button, .direction { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid #8794ff; outline-offset: 3px; }
+    svg { display: block; flex-shrink: 0; }
+    .icon {
+      width: 1.2em;
+      height: 1.2em;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      place-items: center;
+      padding: 36px 20px 44px;
+      background:
+        radial-gradient(ellipse at 50% 12%, #fff 0%, transparent 52%),
+        radial-gradient(ellipse at 6% 40%, #e0edff 0%, transparent 55%),
+        radial-gradient(ellipse at 97% 60%, #e9e4ff 0%, transparent 56%),
+        linear-gradient(120deg, #f3f8ff, #f6f7ff 58%, #f5f3ff);
+    }
+
+    .backdrop, .backdrop::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: -1;
+    }
+
+    .backdrop::before {
+      background-image: linear-gradient(#839dea14 1px, transparent 1px),
+        linear-gradient(90deg, #839dea14 1px, transparent 1px);
+      background-size: 52px 52px;
+      background-position: center center;
+      mask-image: linear-gradient(transparent, #000 32%, #000 65%, transparent);
+    }
+
+    .waves {
+      width: 100%;
+      height: clamp(400px, 41vw, 680px);
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    main { width: min(100%, 568px); min-width: 0; }
+    .heading { margin-bottom: 26px; text-align: center; }
+    h1 {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: #141d3c;
+      font-size: 32px;
+      line-height: 1.3;
+      font-weight: 700;
+      letter-spacing: .025em;
+    }
+    .logo { width: 1.26em; height: 1.26em; }
+    .subtitle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 9px;
+      font-size: 15px;
+      letter-spacing: .08em;
+      color: #687694;
+    }
+    .subtitle::before, .subtitle::after {
+      content: "";
+      width: 46px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #b5c3eb);
+    }
+    .subtitle::after { transform: scaleX(-1); }
+
+    .calculator {
+      padding: var(--pad);
+      border: 1px solid #fff;
+      border-radius: 24px;
+      background: #fff;
+      box-shadow: 0 22px 65px -18px #3e4eb32b, 0 5px 16px #45549c08, 0 0 0 1px #869ae310;
+    }
+    .directions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f1f3fa;
+      border-radius: 13px;
+      padding: 5px;
+      gap: 4px;
+    }
+    .direction { position: relative; cursor: pointer; }
+    .direction input {
+      margin: 0;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+    .option {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: #5a6782;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 9px;
+      transition: background .16s, color .16s, box-shadow .16s;
+    }
+    .direction:hover .option { color: var(--accent); }
+    .direction input:checked + .option {
+      color: var(--accent);
+      background: #fff;
+      box-shadow: 0 2px 6px #21397317, 0 0 0 1px #4254aa08;
+    }
+    .direction input:focus-visible + .option { outline: 3px solid #9faaff; }
+    .flag { width: 21px; height: 21px; border-radius: 50%; box-shadow: 0 0 0 1px #1f2c4610; }
+    .option .icon { width: 19px; }
+
+    .payment { margin-top: var(--space); }
+    .payment label, h2 { font-size: 16px; font-weight: 600; }
+    .amount-field {
+      display: flex;
+      container-type: inline-size;
+      align-items: center;
+      gap: 12px;
+      margin-top: 10px;
+      height: 64px;
+      padding: 0 19px;
+      border: 1.5px solid #d5dced;
+      border-radius: 12px;
+      cursor: text;
+      transition: border-color .16s, box-shadow .16s;
+    }
+    .amount-field:hover { border-color: #9daaf1; }
+    .amount-field:focus-within {
+      border-color: #6874ff;
+      box-shadow: 0 0 0 3px #5965f014;
+    }
+    .amount-field:has([aria-invalid="true"]) { border-color: var(--error); }
+    #pay-symbol { font-size: 26px; font-weight: 600; color: #576583; }
+    #amount {
+      min-width: 0;
+      flex: 1;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      font: 600 30px/1.3 "Segoe UI", Arial, sans-serif;
+      font-size: clamp(16px, calc((100cqw - 110px) * 1.8 / var(--digits, 6)), 30px);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.025em;
+      caret-color: var(--accent);
+    }
+    #amount::placeholder { color: #bcc4d6; }
+    #pay-code {
+      color: var(--secondary);
+      padding-left: 18px;
+      border-left: 1px solid #dde2ef;
+      font-weight: 600;
+      letter-spacing: .025em;
+    }
+    #error { color: var(--error); font-size: 13px; margin-top: 6px; }
+    .rules, .rule {
+      display: flex;
+      align-items: center;
+    }
+    .rules { margin-top: 13px; font-size: 14px; color: var(--secondary); }
+    .rule { gap: 7px; }
+    .rule .icon { color: #6270ee; width: 18px; height: 18px; }
+    .rule strong { color: #34415f; font-weight: 600; }
+    .separator { width: 1px; height: 14px; background: #dde2ed; margin: 0 18px; }
+
+    .result {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      min-height: 130px;
+      margin-top: 20px;
+      padding: 21px 24px;
+      overflow: hidden;
+      border-radius: 16px;
+      background:
+        radial-gradient(ellipse at 90% 100%, #a28bff 0%, transparent 48%),
+        linear-gradient(111deg, #355bea 0%, #5153f1 54%, #7958f9 100%);
+      color: white;
+      container-type: inline-size;
+    }
+    .result-art {
+      position: absolute;
+      z-index: -1;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      width: 55%;
+      height: auto;
+      pointer-events: none;
+    }
+    .result-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      color: #f7f9ff;
+    }
+    .result-title .icon { width: 19px; height: 19px; }
+    .total {
+      width: 69%;
+      font: 650 44px/1.2 "Segoe UI", Arial, sans-serif;
+      font-size: clamp(20px, calc(91cqw / var(--length, 5)), 44px);
+      overflow-wrap: anywhere;
+      letter-spacing: -.025em;
+      font-variant-numeric: tabular-nums;
+    }
+    #result-symbol { font-size: .73em; margin-right: .18em; }
+    #result-code { font-size: 16px; font-weight: 500; margin-left: 11px; letter-spacing: .03em; color: #e4e9ff; }
+    .details { margin-top: var(--space); }
+    .detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    h2 { display: flex; align-items: center; gap: 8px; }
+    #details-title { flex-shrink: 0; }
+    h2 .icon { color: var(--accent); }
+    dl { display: grid; gap: 11px; margin-top: 14px; font-size: 15px; }
+    .line-item { display: flex; justify-content: space-between; gap: 12px; }
+    dt { color: var(--secondary); flex-shrink: 0; }
+    dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    #fee { color: #da534e; }
+    #rounding { font-size: 12px; color: var(--secondary); text-align: right; }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 27%;
+      gap: 14px;
+      margin-top: 20px;
+      padding-top: 21px;
+      border-top: 1px solid var(--line);
+    }
+    .button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      height: 50px;
+      padding: 0 10px;
+      border-radius: 11px;
+      font-size: 16px;
+      font-weight: 600;
+      transition: background-color .15s, box-shadow .15s, filter .15s, transform .15s;
+    }
+    .button:active:enabled { transform: translateY(1px); }
+    .primary {
+      background: linear-gradient(105deg, #3863ef, #614df5);
+      color: #fff;
+      box-shadow: 0 5px 13px #434df429;
+    }
+    .primary:enabled:hover { filter: brightness(1.06); box-shadow: 0 6px 16px #434df442; }
+    .primary:disabled { background: #c0c8e0; box-shadow: none; }
+    .secondary { color: #485573; background: #fff; border: 1px solid #dce1ed; }
+    .secondary:hover { background: #f4f6ff; color: var(--accent); }
+    dialog {
+      border: 0;
+      border-radius: 18px;
+      color: var(--ink);
+      padding: 24px;
+      width: min(420px, 92vw);
+    }
+    dialog::backdrop { background: #20264852; }
+    dialog textarea {
+      width: 100%;
+      margin: 14px 0;
+      border-radius: 8px;
+      border: 1px solid #d5dced;
+      font-size: 14px;
+      line-height: 1.8;
+      padding: 10px;
+      resize: vertical;
+    }
+    dialog button { width: 100%; }
+
+    @media (max-height: 880px) {
+      :root { --pad: 24px; --space: 20px; }
+      body { padding-block: 22px; }
+      .heading { margin-bottom: 20px; }
+      h1 { font-size: 29px; }
+      .subtitle { margin-top: 6px; }
+      .option { min-height: 41px; }
+      .amount-field { height: 58px; margin-top: 8px; }
+      .rules { margin-top: 10px; }
+      .result { min-height: 118px; margin-top: 17px; padding-block: 17px; }
+      dl { margin-top: 11px; gap: 8px; }
+      .actions { margin-top: 17px; padding-top: 17px; }
+      .button { height: 48px; }
+    }
+    @media (min-width: 500px) and (max-height: 880px) {
+      .layers { transform: translate(186px, 60px) scale(.85); }
+    }
+    @media (max-width: 580px) {
+      :root { --pad: 20px; --space: 20px; }
+      body { padding: 26px 14px; }
+      .heading { margin-bottom: 21px; }
+      h1 { font-size: 26px; gap: 9px; }
+      .subtitle { font-size: 13px; margin-top: 7px; }
+      .calculator { border-radius: 20px; }
+      .directions { padding: 4px; gap: 2px; }
+      .option { gap: 6px; font-size: 14px; min-height: 42px; }
+      .flag { width: 18px; height: 18px; }
+      .option .icon { width: 16px; }
+      .payment label, h2 { font-size: 15px; }
+      .amount-field { height: 58px; gap: 9px; padding-inline: 14px; }
+      #amount { font-size: clamp(16px, calc((100cqw - 90px) * 1.8 / var(--digits, 6)), 26px); }
+      #pay-symbol { font-size: 23px; }
+      #pay-code { font-size: 14px; padding-left: 14px; }
+      .rules { font-size: 13px; }
+      .rule { gap: 5px; }
+      .rule .icon { width: 16px; }
+      .separator { margin: 0 12px; }
+      .result { min-height: 112px; padding: 18px; margin-top: 17px; border-radius: 14px; }
+      .result-title { font-size: 14px; }
+      .total { font-size: clamp(18px, calc(92cqw / var(--length, 5)), 36px); }
+      #result-code { font-size: 13px; margin-left: 7px; }
+      dl { font-size: 14px; gap: 10px; }
+      .actions { grid-template-columns: 1fr 30%; gap: 10px; }
+      .button { font-size: 15px; gap: 7px; }
+    }
+    @media (max-width: 374px) {
+      :root { --pad: 14px; }
+      body { padding-inline: 10px; }
+      .option { font-size: 13px; gap: 4px; }
+      .rules { font-size: 12px; }
+      .separator { margin: 0 8px; }
+      .result { padding-inline: 14px; }
+      #rounding { font-size: 11px; }
+      .button { padding-inline: 4px; }
+    }
+    @media (max-height: 765px) {
+      :root { --space: 16px; }
+      body { padding-block: 15px; }
+      .heading { margin-bottom: 15px; }
+      .calculator { padding-block: 19px; }
+      .result { margin-top: 14px; }
+      dl { gap: 7px; margin-top: 9px; }
+      .actions { margin-top: 14px; padding-top: 14px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M3 12h18m-6-6 6 6-6 6"/>
+      </symbol>
+      <symbol id="percent" viewBox="0 0 24 24">
+        <path d="M8.8 3.3a4.2 4.2 0 0 1 6.4 0 4.2 4.2 0 0 0 2.4 1 4.2 4.2 0 0 1 4.1 4.1 4.2 4.2 0 0 0 1 2.4 4.2 4.2 0 0 1 0 6.4 4.2 4.2 0 0 0-1 2.4 4.2 4.2 0 0 1-4.1 4.1 4.2 4.2 0 0 0-2.4 1 4.2 4.2 0 0 1-6.4 0 4.2 4.2 0 0 0-2.4-1 4.2 4.2 0 0 1-4.1-4.1 4.2 4.2 0 0 0-1-2.4 4.2 4.2 0 0 1 0-6.4 4.2 4.2 0 0 0 1-2.4 4.2 4.2 0 0 1 4.1-4.1 4.2 4.2 0 0 0 2.4-1Z" transform="translate(2.4 .8) scale(.8)" stroke-width="2.2"/>
+        <path d="m9 15 6-6m-6 0h.01M15 15h.01" stroke-width="2.2"/>
+      </symbol>
+      <symbol id="exchange" viewBox="0 0 24 24">
+        <path d="M3 8h18l-4-4M21 16H3l4 4"/>
+      </symbol>
+      <symbol id="wallet" viewBox="0 0 24 24">
+        <path d="M20 11V8a1 1 0 0 0-1-1H5a2 2 0 0 1-.4-4l11-1a1 1 0 0 1 1.1 1V7M3 5v14a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/>
+        <path d="M21 11h-5a3 3 0 0 0 0 6h5zM16.5 14h.05"/>
+      </symbol>
+      <symbol id="receipt" viewBox="0 0 24 24">
+        <rect x="4" y="2.5" width="16" height="19" rx="3"/>
+        <path d="M8.5 7.5h7m-7 4.5h7m-7 4.5h3.5"/>
+      </symbol>
+      <symbol id="copy-icon" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="13" height="13" rx="2.5"/>
+        <path d="M15.5 5V4.5A1.5 1.5 0 0 0 14 3H5a2 2 0 0 0-2 2v9a1.5 1.5 0 0 0 1.5 1.5H5"/>
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="reset-icon" viewBox="0 0 24 24">
+        <path d="M3.5 4v5.5H9M3.8 9A8.5 8.5 0 1 1 4 15.5"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="backdrop" aria-hidden="true">
+    <svg class="waves" viewBox="0 0 1440 560" preserveAspectRatio="none" fill="none">
+      <defs>
+        <linearGradient id="wave-ink">
+          <stop stop-color="#7cafff"/>
+          <stop offset=".37" stop-color="#889aff"/>
+          <stop offset="1" stop-color="#b39efb"/>
+        </linearGradient>
+        <path id="plus" d="M-5 0H5M0-5V5" stroke-width="1.5" stroke-linecap="round"/>
+      </defs>
+      <g id="wave-lines" stroke="url(#wave-ink)" stroke-width="1" opacity=".35"></g>
+      <g stroke="#82a8ff" opacity=".55">
+        <use href="#plus" x="142" y="106"/><use href="#plus" x="345" y="451"/>
+        <use href="#plus" x="1129" y="82"/><use href="#plus" x="1299" y="401"/>
+      </g>
+    </svg>
+  </div>
+
+  <main>
+    <header class="heading">
+      <h1>
+        <svg class="logo" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="logo-a" x2="1" y2=".6">
+              <stop stop-color="#2795ff"/><stop offset="1" stop-color="#4846ef"/>
+            </linearGradient>
+            <linearGradient id="logo-b" x1="0" y1=".5" x2="1" y2="0">
+              <stop stop-color="#4f46f0"/><stop offset="1" stop-color="#9471ff"/>
+            </linearGradient>
+          </defs>
+          <path d="M3 23.8 11 10a6 6 0 0 1 5.2-3H29V2a.9.9 0 0 1 1.48-.7l11 9.5a1 1 0 0 1 0 1.5l-11 9.5a.9.9 0 0 1-1.48-.7V16H16a5 5 0 0 0-4 1.7L4.4 25A.9.9 0 0 1 3 23.8Z" fill="url(#logo-a)"/>
+          <path d="M41 20.2 33 34a6 6 0 0 1-5.2 3H15v5a.9.9 0 0 1-1.48.7l-11-9.5a1 1 0 0 1 0-1.5l11-9.5a.9.9 0 0 1 1.48.7V28h13a5 5 0 0 0 4-1.7l7.6-7.3a.9.9 0 0 1 1.4 1.2Z" fill="url(#logo-b)"/>
+        </svg>
+        跨站充值计算器
+      </h1>
+      <p class="subtitle">AI 模型平台充值换算</p>
+    </header>
+
+    <section class="calculator" aria-label="充值换算">
+      <div class="directions" role="radiogroup" aria-label="充值方向">
+        <label class="direction">
+          <input type="radio" name="direction" value="CNY" checked aria-label="人民币转美元，充值国际站">
+          <span class="option">
+            <svg class="flag" viewBox="0 0 30 30" aria-hidden="true">
+              <path fill="#ed3235" d="M0 0h30v30H0z"/>
+              <g fill="#ffdf4a">
+                <path id="star" d="M0-5 1.12-1.55 4.76-1.55 1.82.59 2.94 4.05 0 1.91-2.94 4.05-1.82.59-4.76-1.55-1.12-1.55Z" transform="translate(9.4 11.6)"/>
+                <use href="#star" transform="translate(16 5) rotate(25) scale(.32) translate(-9.4 -11.6)"/>
+                <use href="#star" transform="translate(19 8.4) rotate(42) scale(.32) translate(-9.4 -11.6)"/>
+                <use href="#star" transform="translate(19 13) rotate(12) scale(.32) translate(-9.4 -11.6)"/>
+                <use href="#star" transform="translate(16.2 16.8) rotate(32) scale(.32) translate(-9.4 -11.6)"/>
+              </g>
+            </svg>
+            人民币 <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg> 美元
+          </span>
+        </label>
+        <label class="direction">
+          <input type="radio" name="direction" value="USD" aria-label="美元转人民币，充值国内站">
+          <span class="option">
+            <svg class="flag" viewBox="0 0 26 26" aria-hidden="true">
+              <path fill="#fff" d="M0 0h26v26H0z"/>
+              <path d="M0 1h26M0 5h26M0 9h26M0 13h26M0 17h26M0 21h26M0 25h26" stroke="#dc3747" stroke-width="2"/>
+              <path fill="#325091" d="M0 0h13v14H0z"/>
+              <path d="M2 3h10M2 7h10M2 11h10M.5 5h11M.5 9h11M.5 13h11" stroke="#fff" stroke-width="1.2" stroke-dasharray="1.2 1.8"/>
+            </svg>
+            美元 <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg> 人民币
+          </span>
+        </label>
+      </div>
+
+      <div class="payment">
+        <label for="amount">客户支付金额</label>
+        <div class="amount-field">
+          <span id="pay-symbol" aria-hidden="true"></span>
+          <input id="amount" type="text" inputmode="decimal" value="680.00" placeholder="0.00"
+            autocomplete="off" spellcheck="false" aria-describedby="pay-code error">
+          <span id="pay-code"></span>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <div class="rules">
+          <span class="rule">
+            <svg class="icon" aria-hidden="true"><use href="#percent"/></svg>
+            税点 <strong id="tax-rate"></strong>
+          </span>
+          <span class="separator" aria-hidden="true"></span>
+          <span class="rule">
+            <svg class="icon" aria-hidden="true"><use href="#exchange"/></svg>
+            汇率 <strong id="exchange-rate"></strong>
+          </span>
+        </div>
+      </div>
+
+      <div class="result" aria-live="polite" aria-atomic="true">
+        <svg class="result-art" viewBox="0 0 288 160" fill="none" aria-hidden="true">
+          <defs>
+            <pattern id="grid" width="66" height="32" patternUnits="userSpaceOnUse">
+              <path d="M0 0 66 32M66 0 0 32" stroke="#fff" stroke-opacity=".23" stroke-width=".8"/>
+            </pattern>
+            <linearGradient id="fade">
+              <stop stop-color="white" stop-opacity="0"/>
+              <stop offset="1" stop-color="white"/>
+            </linearGradient>
+            <mask id="fade-grid"><path fill="url(#fade)" d="M0 0h288v160H0z"/></mask>
+            <linearGradient id="glass-edge">
+              <stop stop-color="#c1dfff"/>
+              <stop offset=".04" stop-color="#8fbbff"/>
+              <stop offset=".42" stop-color="#abc7ff"/>
+              <stop offset=".5" stop-color="#f5faff"/>
+              <stop offset=".58" stop-color="#b9a6ff"/>
+              <stop offset=".94" stop-color="#9d84fa"/>
+              <stop offset="1" stop-color="#e7dfff"/>
+            </linearGradient>
+            <linearGradient id="glass" x1=".1" y1=".12" x2=".95" y2=".85">
+              <stop stop-color="#e3faff"/>
+              <stop offset=".28" stop-color="#96cdff"/>
+              <stop offset=".6" stop-color="#8798ff"/>
+              <stop offset=".88" stop-color="#d7bbff"/>
+              <stop offset="1" stop-color="#f2eaff"/>
+            </linearGradient>
+            <linearGradient id="base" x2=".8" y2=".82">
+              <stop stop-color="#55ccff"/><stop offset=".52" stop-color="#5360fb"/><stop offset="1" stop-color="#9376ff"/>
+            </linearGradient>
+            <radialGradient id="glow">
+              <stop stop-color="#dafbff" stop-opacity=".85"/><stop offset="1" stop-color="#96dfff" stop-opacity="0"/>
+            </radialGradient>
+            <path id="slab" d="M-61-5 -9-31Q0-35 9-31L61-5Q70 0 61 5L9 31Q0 35-9 31L-61 5Q-70 0-61-5Z"/>
+            <path id="rim" d="M-65.5 0V8Q-65.5 10.5-61 13L-9 39Q0 43 9 39L61 13Q65.5 10.5 65.5 8V0L0 29Z" fill="url(#glass-edge)" stroke="#edf9ff" stroke-width=".75"/>
+            <path id="spark" d="M0-11C1-3 3-1 10 0 3 1 1 3 0 11-1 3-3 1-10 0-3-1-1-3 0-11Z" fill="white"/>
+          </defs>
+          <path fill="url(#grid)" d="M0 0h288v160H0z" mask="url(#fade-grid)"/>
+          <g class="layers" transform="translate(186 58) scale(.96)" stroke-linejoin="round">
+            <ellipse cy="28" rx="104" ry="76" fill="url(#glow)" opacity=".55"/>
+            <g transform="translate(0 41)" opacity=".57">
+              <use href="#rim"/>
+              <use href="#slab" fill="url(#base)" stroke="#effaff"/>
+            </g>
+            <ellipse cy="37" rx="74" ry="31" fill="url(#glow)"/>
+            <g transform="translate(0 21)" opacity=".82">
+              <use href="#rim"/>
+              <use href="#slab" fill="url(#base)" stroke="#effaff" stroke-width="1.3"/>
+            </g>
+            <ellipse cy="23" rx="74" ry="28" fill="url(#glow)"/>
+            <use href="#rim"/>
+            <use href="#slab" fill="url(#glass)" stroke="#f1fbff" stroke-width="1.6"/>
+            <use href="#slab" transform="scale(.9)" stroke="white" stroke-opacity=".45"/>
+            <g transform="matrix(1 .5 -1 .5 0 0)">
+              <use href="#spark" transform="translate(-2 2) scale(2.1)"/>
+              <use href="#spark" transform="translate(11 -12) scale(.8)"/>
+            </g>
+          </g>
+          <use href="#spark" transform="translate(108 47) scale(.8)"/>
+          <use href="#spark" transform="translate(255 104) scale(.68)"/>
+          <use href="#spark" transform="translate(237 29) scale(.46)"/>
+          <circle cx="87" cy="96" r="2" fill="#d2e7ff"/>
+          <circle cx="118" cy="123" r="1.6" fill="#d2d7ff"/>
+          <circle cx="271" cy="61" r="2" fill="#dedbff"/>
+        </svg>
+        <div class="result-title">
+          <svg class="icon" aria-hidden="true"><use href="#wallet"/></svg>
+          <span id="result-title"></span>
+        </div>
+        <p class="total"><span id="result-symbol"></span><span id="result-amount"></span><span id="result-code"></span></p>
+      </div>
+
+      <section class="details" aria-labelledby="details-title">
+        <div class="detail-heading">
+          <h2 id="details-title">
+            <svg class="icon" aria-hidden="true"><use href="#receipt"/></svg>
+            计算明细
+          </h2>
+          <p id="rounding" hidden>明细已舍入，到账按完整精度换算</p>
+        </div>
+        <dl>
+          <div class="line-item"><dt>支付金额</dt><dd id="total-paid"></dd></div>
+          <div class="line-item"><dt id="fee-title"></dt><dd id="fee"></dd></div>
+          <div class="line-item"><dt>税后金额</dt><dd id="net"></dd></div>
+          <div class="line-item"><dt>换算汇率</dt><dd id="factor"></dd></div>
+        </dl>
+      </section>
+
+      <div class="actions">
+        <button type="button" class="button primary" id="copy" disabled>
+          <svg class="icon" aria-hidden="true"><use id="copy-image" href="#copy-icon"/></svg>
+          <span id="copy-text" aria-live="polite">一键复制报价</span>
+        </button>
+        <button type="button" class="button secondary" id="reset">
+          <svg class="icon" aria-hidden="true"><use href="#reset-icon"/></svg>
+          重置
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="manual-copy" aria-labelledby="manual-title">
+    <h2 id="manual-title">浏览器未允许自动复制，请手动复制报价</h2>
+    <textarea id="quote" rows="7" aria-label="报价内容" readonly></textarea>
+    <form method="dialog"><button class="button primary">关闭</button></form>
+  </dialog>
+
+  <script>
+    "use strict";
+
+    // 报价配置。使用十进制字符串，汇率单位为每美元对应的人民币元数。
+    const config = Object.freeze({ taxPercent: "15", cnyPerUsd: "6.8" });
+    const currencies = {
+      CNY: { symbol: "¥", site: "国内站" },
+      USD: { symbol: "$", site: "国际站" }
+    };
+
+    const byId = id => document.getElementById(id);
+    const amount = byId("amount");
+    const copyButton = byId("copy");
+    const taxLabel = config.taxPercent + "%";
+    const rateLabel = "1 USD = " + config.cnyPerUsd + " CNY";
+    const feeLabel = "扣除税费（" + taxLabel + "）";
+    byId("tax-rate").textContent = taxLabel;
+    byId("exchange-rate").textContent = rateLabel;
+    byId("fee-title").textContent = feeLabel;
+
+    function decimalRatio(value) {
+      const [whole, fraction = ""] = value.split(".");
+      return [BigInt(whole + fraction), 10n ** BigInt(fraction.length)];
+    }
+
+    const [taxNum, taxScale] = decimalRatio(config.taxPercent);
+    const taxDen = taxScale * 100n;
+    const [rateNum, rateDen] = decimalRatio(config.cnyPerUsd);
+
+    // 以分或美分为单位，先保留分数形式，汇率换算后再做正数四舍五入。
+    function roundCents(numerator, denominator) {
+      return (numerator * 2n + denominator) / (denominator * 2n);
+    }
+
+    function calculate(paid, fromCny) {
+      const fee = paid * taxNum;
+      const net = paid * taxDen - fee;
+      const [multiply, divide] = fromCny ? [rateDen, rateNum] : [rateNum, rateDen];
+      return {
+        paid,
+        fee: roundCents(fee, taxDen),
+        net: roundCents(net, taxDen),
+        received: roundCents(net * multiply, taxDen * divide),
+        fractionalCent: net % taxDen !== 0n
+      };
+    }
+
+    function parseAmount(input) {
+      const value = input.trim();
+      if (!value) return { error: "" };
+      if (/^-/.test(value)) return { error: "支付金额必须大于 0" };
+      if (!/^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(value)) {
+        return { error: "请输入有效金额，例如 680.00" };
+      }
+      const [whole, fraction = ""] = value.replaceAll(",", "").split(".");
+      if (fraction.length > 2) return { error: "支付金额最多保留两位小数" };
+      const cents = BigInt(whole + fraction.padEnd(2, "0"));
+      return cents > 0n ? { cents } : { error: "支付金额必须大于 0" };
+    }
+
+    function formatAmount(cents) {
+      return (cents / 100n).toLocaleString("en-US") + "." + String(cents % 100n).padStart(2, "0");
+    }
+
+    let activeQuote = "";
+    let feedbackTimer;
+
+    function showCopyFeedback(done) {
+      clearTimeout(feedbackTimer);
+      byId("copy-image").setAttribute("href", done ? "#check" : "#copy-icon");
+      byId("copy-text").textContent = done ? "报价已复制" : "一键复制报价";
+      if (done) feedbackTimer = setTimeout(() => showCopyFeedback(false), 2000);
+    }
+
+    function fitInput() {
+      amount.style.setProperty("--digits", Math.max(1, amount.value.length));
+    }
+
+    function render() {
+      const source = document.querySelector('input[name="direction"]:checked').value;
+      const target = source === "CNY" ? "USD" : "CNY";
+      const origin = currencies[source];
+      const destination = currencies[target];
+      const { cents, error } = parseAmount(amount.value);
+      const quote = cents ? calculate(cents, source === "CNY") : null;
+      const money = value => origin.symbol + formatAmount(value);
+      const received = quote ? formatAmount(quote.received) : "—";
+
+      fitInput();
+      byId("pay-symbol").textContent = origin.symbol;
+      byId("pay-code").textContent = source;
+      byId("error").textContent = error || "";
+      byId("error").hidden = !error;
+      amount.setAttribute("aria-invalid", String(Boolean(error)));
+      byId("result-title").textContent = destination.site + "实际到账";
+      byId("result-symbol").textContent = quote ? destination.symbol : "";
+      byId("result-amount").textContent = received;
+      byId("result-code").textContent = target;
+      document.querySelector(".total").style.setProperty("--length", received.length);
+      byId("total-paid").textContent = quote ? money(quote.paid) : "—";
+      byId("fee").textContent = quote ? "−" + money(quote.fee) : "—";
+      byId("net").textContent = quote ? money(quote.net) : "—";
+      byId("factor").textContent = (source === "CNY" ? "÷ " : "× ") + config.cnyPerUsd;
+      byId("rounding").hidden = !quote?.fractionalCent;
+
+      activeQuote = quote ? [
+        "【" + destination.site + "充值报价】",
+        "支付金额：" + money(quote.paid),
+        feeLabel + "：" + money(quote.fee),
+        "税后金额：" + money(quote.net),
+        "换算汇率：" + rateLabel,
+        "实际到账：" + destination.symbol + received + " " + target
+      ].join("\n") : "";
+      copyButton.disabled = !quote;
+      showCopyFeedback(false);
+    }
+
+    async function copyQuote() {
+      const text = activeQuote;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        // 兼容直接打开本地文件时不提供 Clipboard API 的浏览器。
+        if (text !== activeQuote) return;
+        const field = byId("quote");
+        const dialog = byId("manual-copy");
+        field.value = text;
+        dialog.showModal();
+        field.focus();
+        field.select();
+        let copied = false;
+        try { copied = document.execCommand("copy"); } catch { /* 保留选中文本供手动复制。 */ }
+        if (!copied) return;
+        dialog.close();
+      }
+      if (text === activeQuote) showCopyFeedback(true);
+    }
+
+    document.querySelector(".directions").addEventListener("change", render);
+    document.querySelector(".amount-field").addEventListener("click", event => {
+      if (event.target !== amount) amount.focus();
+    });
+    amount.addEventListener("focus", () => {
+      if (parseAmount(amount.value).cents) {
+        amount.value = amount.value.replaceAll(",", "");
+        fitInput();
+        amount.select();
+      }
+    });
+    amount.addEventListener("input", render);
+    amount.addEventListener("blur", () => {
+      const { cents } = parseAmount(amount.value);
+      if (cents) amount.value = formatAmount(cents);
+      fitInput();
+    });
+    byId("reset").addEventListener("click", () => {
+      amount.value = "";
+      render();
+      amount.focus();
+    });
+    copyButton.addEventListener("click", copyQuote);
+    render();
+
+    // 两侧轻量的矢量波纹。
+    const waves = byId("wave-lines");
+    for (let i = 0; i < 22; i++) {
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      line.setAttribute("d",
+        "M-30 " + (160 + i * 7) + " C220 " + (145 + i * 10) +
+        " 242 " + (530 - i * 17) + " 548 " + (346 - i * 5) +
+        " S885 " + (502 - i * 3) + " 1084 " + (288 + i * 3) +
+        " S1344 " + (94 + i * 11) + " 1470 " + (165 + i * 6));
+      waves.append(line);
+    }
+  </script>
+</body>
+</html>
