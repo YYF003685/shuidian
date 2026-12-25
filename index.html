@@ -156,6 +156,33 @@
     .flag { width: 21px; height: 21px; border-radius: 50%; box-shadow: 0 0 0 1px #1f2c4610; }
     .option .icon { width: 19px; }
 
+    .invoice-choice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: var(--space);
+    }
+    .invoice-label { font-size: 15px; font-weight: 600; }
+    .invoice-options { display: flex; gap: 8px; }
+    .invoice-option { position: relative; cursor: pointer; }
+    .invoice-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .invoice-option span {
+      display: block;
+      padding: 6px 15px;
+      border: 1px solid #dce1ed;
+      border-radius: 8px;
+      color: #596581;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .invoice-option input:checked + span {
+      border-color: #6874ff;
+      color: #4854ed;
+      background: #f1f2ff;
+    }
+    .invoice-option input:focus-visible + span { outline: 3px solid #9faaff; outline-offset: 3px; }
     .payment { margin-top: var(--space); }
     .payment label, h2 { font-size: 16px; font-weight: 600; }
     .amount-field {
@@ -367,6 +394,7 @@
       :root { --pad: 14px; }
       body { padding-inline: 10px; }
       .option { font-size: 13px; gap: 4px; }
+      .invoice-option span { padding-inline: 10px; }
       .rules { font-size: 12px; }
       .separator { margin: 0 8px; }
       .result { padding-inline: 14px; }
@@ -489,6 +517,14 @@
         </label>
       </div>
 
+      <div class="invoice-choice">
+        <span class="invoice-label" id="invoice-label">是否开票</span>
+        <div class="invoice-options" role="radiogroup" aria-labelledby="invoice-label">
+          <label class="invoice-option"><input type="radio" name="invoice" value="yes" checked><span>开票 · 扣税</span></label>
+          <label class="invoice-option"><input type="radio" name="invoice" value="no"><span>不开票 · 免扣</span></label>
+        </div>
+      </div>
+
       <div class="payment">
         <label for="amount">客户支付金额</label>
         <div class="amount-field">
@@ -594,7 +630,7 @@
         <dl>
           <div class="line-item"><dt>支付金额</dt><dd id="total-paid"></dd></div>
           <div class="line-item"><dt id="fee-title"></dt><dd id="fee"></dd></div>
-          <div class="line-item"><dt>税后金额</dt><dd id="net"></dd></div>
+          <div class="line-item"><dt id="net-title">税后金额</dt><dd id="net"></dd></div>
           <div class="line-item"><dt>换算汇率</dt><dd id="factor"></dd></div>
         </dl>
       </section>
@@ -631,12 +667,8 @@
     const byId = id => document.getElementById(id);
     const amount = byId("amount");
     const copyButton = byId("copy");
-    const taxLabel = config.taxPercent + "%";
     const rateLabel = "1 USD = " + config.cnyPerUsd + " CNY";
-    const feeLabel = "扣除税费（" + taxLabel + "）";
-    byId("tax-rate").textContent = taxLabel;
     byId("exchange-rate").textContent = rateLabel;
-    byId("fee-title").textContent = feeLabel;
 
     function decimalRatio(value) {
       const [whole, fraction = ""] = value.split(".");
@@ -652,8 +684,8 @@
       return (numerator * 2n + denominator) / (denominator * 2n);
     }
 
-    function calculate(paid, fromCny) {
-      const fee = paid * taxNum;
+    function calculate(paid, fromCny, invoice) {
+      const fee = invoice ? paid * taxNum : 0n;
       const net = paid * taxDen - fee;
       const [multiply, divide] = fromCny ? [rateDen, rateNum] : [rateNum, rateDen];
       return {
@@ -701,13 +733,19 @@
       const target = source === "CNY" ? "USD" : "CNY";
       const origin = currencies[source];
       const destination = currencies[target];
+      const invoice = document.querySelector('input[name="invoice"]:checked').value === "yes";
+      const feeLabel = "扣除税费（" + (invoice ? config.taxPercent : "0") + "%）";
+      const netLabel = invoice ? "税后金额" : "换算前金额";
       const { cents, error } = parseAmount(amount.value);
-      const quote = cents ? calculate(cents, source === "CNY") : null;
+      const quote = cents ? calculate(cents, source === "CNY", invoice) : null;
       const money = value => origin.symbol + formatAmount(value);
       const received = quote ? formatAmount(quote.received) : "—";
 
       fitInput();
       byId("pay-symbol").textContent = origin.symbol;
+      byId("tax-rate").textContent = invoice ? config.taxPercent + "%" : "0%";
+      byId("fee-title").textContent = feeLabel;
+      byId("net-title").textContent = netLabel;
       byId("pay-code").textContent = source;
       byId("error").textContent = error || "";
       byId("error").hidden = !error;
@@ -718,18 +756,20 @@
       byId("result-code").textContent = target;
       document.querySelector(".total").style.setProperty("--length", received.length);
       byId("total-paid").textContent = quote ? money(quote.paid) : "—";
-      byId("fee").textContent = quote ? "−" + money(quote.fee) : "—";
+      byId("fee").textContent = quote ? (quote.fee ? "−" : "") + money(quote.fee) : "—";
       byId("net").textContent = quote ? money(quote.net) : "—";
       byId("factor").textContent = (source === "CNY" ? "÷ " : "× ") + config.cnyPerUsd;
       byId("rounding").hidden = !quote?.fractionalCent;
 
       activeQuote = quote ? [
         "【" + destination.site + "充值报价】",
+        "开票情况：" + (invoice ? "开票" : "不开票"),
         "支付金额：" + money(quote.paid),
         feeLabel + "：" + money(quote.fee),
-        "税后金额：" + money(quote.net),
+        netLabel + "：" + money(quote.net),
         "换算汇率：" + rateLabel,
-        "实际到账：" + destination.symbol + received + " " + target
+        "实际到账：" + destination.symbol + received + " " + target,
+        ...(quote.fractionalCent ? ["明细已舍入，到账按完整精度换算。"] : [])
       ].join("\n") : "";
       copyButton.disabled = !quote;
       showCopyFeedback(false);
@@ -758,6 +798,7 @@
     }
 
     document.querySelector(".directions").addEventListener("change", render);
+    document.querySelector(".invoice-options").addEventListener("change", render);
     document.querySelector(".amount-field").addEventListener("click", event => {
       if (event.target !== amount) amount.focus();
     });
