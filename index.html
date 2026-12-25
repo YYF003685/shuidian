@@ -163,7 +163,7 @@
       gap: 12px;
       margin-top: var(--space);
     }
-    .invoice-label { font-size: 15px; font-weight: 600; }
+    .invoice-label { flex-shrink: 0; font-size: 15px; font-weight: 600; }
     .invoice-options { display: flex; gap: 8px; }
     .invoice-option { position: relative; cursor: pointer; }
     .invoice-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -183,6 +183,20 @@
       background: #f1f2ff;
     }
     .invoice-option input:focus-visible + span { outline: 3px solid #9faaff; outline-offset: 3px; }
+    .fee-notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: #f2f5ff;
+      color: #53617e;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .fee-notice .icon { width: 17px; height: 17px; margin-top: 3px; color: var(--accent); }
+    .fee-notice strong { display: block; color: #3948bd; font-size: 14px; }
     .payment { margin-top: var(--space); }
     .payment label, h2 { font-size: 16px; font-weight: 600; }
     .amount-field {
@@ -345,7 +359,7 @@
     }
     dialog button { width: 100%; }
 
-    @media (max-height: 880px) {
+    @media (max-height: 980px) {
       :root { --pad: 24px; --space: 20px; }
       body { padding-block: 22px; }
       .heading { margin-bottom: 20px; }
@@ -359,13 +373,13 @@
       .actions { margin-top: 17px; padding-top: 17px; }
       .button { height: 48px; }
     }
-    @media (min-width: 500px) and (max-height: 880px) {
+    @media (min-width: 500px) and (max-height: 980px) {
       .layers { transform: translate(186px, 60px) scale(.85); }
     }
     @media (max-width: 580px) {
-      :root { --pad: 20px; --space: 20px; }
-      body { padding: 26px 14px; }
-      .heading { margin-bottom: 21px; }
+      :root { --pad: 20px; --space: 16px; }
+      body { padding: 16px 14px; }
+      .heading { margin-bottom: 17px; }
       h1 { font-size: 26px; gap: 9px; }
       .subtitle { font-size: 13px; margin-top: 7px; }
       .calculator { border-radius: 20px; }
@@ -373,6 +387,10 @@
       .option { gap: 6px; font-size: 14px; min-height: 42px; }
       .flag { width: 18px; height: 18px; }
       .option .icon { width: 16px; }
+      .invoice-choice { gap: 6px; }
+      .invoice-option span { padding-inline: 10px; font-size: 13px; }
+      .fee-notice { padding: 8px 10px; margin-top: 10px; gap: 6px; font-size: 12px; }
+      .fee-notice strong { font-size: 13px; }
       .payment label, h2 { font-size: 15px; }
       .amount-field { height: 58px; gap: 9px; padding-inline: 14px; }
       #amount { font-size: clamp(16px, calc((100cqw - 90px) * 1.8 / var(--digits, 6)), 26px); }
@@ -394,7 +412,10 @@
       :root { --pad: 14px; }
       body { padding-inline: 10px; }
       .option { font-size: 13px; gap: 4px; }
-      .invoice-option span { padding-inline: 10px; }
+      .invoice-options { gap: 5px; }
+      .invoice-option span { padding-inline: 7px; font-size: 12px; }
+      .fee-notice { padding-inline: 7px; font-size: 11.5px; }
+      .fee-notice strong { font-size: 12px; }
       .rules { font-size: 12px; }
       .separator { margin: 0 8px; }
       .result { padding-inline: 14px; }
@@ -409,6 +430,27 @@
       .result { margin-top: 14px; }
       dl { gap: 7px; margin-top: 9px; }
       .actions { margin-top: 14px; padding-top: 14px; }
+    }
+    @media (min-width: 581px) and (max-height: 865px) {
+      :root { --space: 13px; }
+      body { padding-block: 12px; }
+      .heading { margin-bottom: 14px; }
+      .calculator { padding-block: 18px; }
+      .fee-notice { margin-top: 9px; padding-block: 6px; }
+      .amount-field { height: 52px; margin-top: 5px; }
+      .rules { margin-top: 8px; }
+      .result { margin-top: 12px; min-height: 106px; padding-block: 12px; }
+      .layers { transform: translate(186px, 62px) scale(.74); }
+      dl { gap: 5px; margin-top: 7px; }
+      .actions { margin-top: 12px; padding-top: 12px; }
+    }
+    @media (min-width: 581px) and (max-height: 770px) {
+      .subtitle { display: none; }
+      h1 { font-size: 26px; }
+      .heading { margin-bottom: 10px; }
+      .calculator { padding-block: 14px; }
+      .option { min-height: 38px; }
+      .button { height: 44px; }
     }
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; }
@@ -519,10 +561,16 @@
 
       <div class="invoice-choice">
         <span class="invoice-label" id="invoice-label">是否开票</span>
-        <div class="invoice-options" role="radiogroup" aria-labelledby="invoice-label">
-          <label class="invoice-option"><input type="radio" name="invoice" value="yes" checked><span>开票 · 扣税</span></label>
-          <label class="invoice-option"><input type="radio" name="invoice" value="no"><span>不开票 · 免扣</span></label>
+        <div class="invoice-options" role="radiogroup" aria-labelledby="invoice-label" aria-describedby="fee-notice">
+          <label class="invoice-option"><input type="radio" name="invoice" value="yes" checked><span>开票 · 税点</span></label>
+          <label class="invoice-option"><input type="radio" name="invoice" value="no"><span>不开票 · 手续费</span></label>
         </div>
+      </div>
+      <div class="fee-notice" id="fee-notice">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.3"/>
+        </svg>
+        <p><strong id="fee-rule"></strong><span id="fee-basis">平台采用公对公结算，费率参考所得税成本。</span></p>
       </div>
 
       <div class="payment">
@@ -537,7 +585,7 @@
         <div class="rules">
           <span class="rule">
             <svg class="icon" aria-hidden="true"><use href="#percent"/></svg>
-            税点 <strong id="tax-rate"></strong>
+            <span id="fee-name"></span> <strong id="tax-rate"></strong>
           </span>
           <span class="separator" aria-hidden="true"></span>
           <span class="rule">
@@ -650,7 +698,7 @@
 
   <dialog id="manual-copy" aria-labelledby="manual-title">
     <h2 id="manual-title">浏览器未允许自动复制，请手动复制报价</h2>
-    <textarea id="quote" rows="7" aria-label="报价内容" readonly></textarea>
+    <textarea id="quote" rows="10" aria-label="报价内容" readonly></textarea>
     <form method="dialog"><button class="button primary">关闭</button></form>
   </dialog>
 
@@ -668,6 +716,10 @@
     const amount = byId("amount");
     const copyButton = byId("copy");
     const rateLabel = "1 USD = " + config.cnyPerUsd + " CNY";
+    const feeRate = config.taxPercent + "%";
+    const feeRule = "无论是否开票，均先扣除 " + feeRate + " 再换算。";
+    byId("fee-rule").textContent = feeRule;
+    byId("tax-rate").textContent = feeRate;
     byId("exchange-rate").textContent = rateLabel;
 
     function decimalRatio(value) {
@@ -684,8 +736,8 @@
       return (numerator * 2n + denominator) / (denominator * 2n);
     }
 
-    function calculate(paid, fromCny, invoice) {
-      const fee = invoice ? paid * taxNum : 0n;
+    function calculate(paid, fromCny) {
+      const fee = paid * taxNum;
       const net = paid * taxDen - fee;
       const [multiply, divide] = fromCny ? [rateDen, rateNum] : [rateNum, rateDen];
       return {
@@ -734,16 +786,17 @@
       const origin = currencies[source];
       const destination = currencies[target];
       const invoice = document.querySelector('input[name="invoice"]:checked').value === "yes";
-      const feeLabel = "扣除税费（" + (invoice ? config.taxPercent : "0") + "%）";
-      const netLabel = invoice ? "税后金额" : "换算前金额";
+      const feeName = invoice ? "税点" : "手续费";
+      const feeLabel = feeName + "（" + feeRate + "）";
+      const netLabel = invoice ? "税后金额" : "扣费后金额";
       const { cents, error } = parseAmount(amount.value);
-      const quote = cents ? calculate(cents, source === "CNY", invoice) : null;
+      const quote = cents ? calculate(cents, source === "CNY") : null;
       const money = value => origin.symbol + formatAmount(value);
       const received = quote ? formatAmount(quote.received) : "—";
 
       fitInput();
       byId("pay-symbol").textContent = origin.symbol;
-      byId("tax-rate").textContent = invoice ? config.taxPercent + "%" : "0%";
+      byId("fee-name").textContent = feeName;
       byId("fee-title").textContent = feeLabel;
       byId("net-title").textContent = netLabel;
       byId("pay-code").textContent = source;
@@ -769,7 +822,9 @@
         netLabel + "：" + money(quote.net),
         "换算汇率：" + rateLabel,
         "实际到账：" + destination.symbol + received + " " + target,
-        ...(quote.fractionalCent ? ["明细已舍入，到账按完整精度换算。"] : [])
+        ...(quote.fractionalCent ? ["明细已舍入，到账按完整精度换算。"] : []),
+        "",
+        byId("fee-basis").textContent + feeRule
       ].join("\n") : "";
       copyButton.disabled = !quote;
       showCopyFeedback(false);
